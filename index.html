@@ -1,0 +1,1250 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>滅びの塔</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&family=Noto+Serif+JP:wght@300;400&display=swap" rel="stylesheet">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="滅びの塔">
+<meta name="theme-color" content="#0a0604">
+<style>
+/* ============================================================
+   変数・リセット
+   ============================================================ */
+:root {
+  --ink:        #0a0604;
+  --ink2:       #120c08;
+  --parchment:  #c8a96e;
+  --gold:       #b8943a;
+  --gold-dim:   rgba(184,148,58,0.35);
+  --gold-glow:  rgba(184,148,58,0.15);
+  --blood:      #8b1a1a;
+  --text:       #d4bc8a;
+  --text-dim:   rgba(212,188,138,0.55);
+  --border:     rgba(184,148,58,0.3);
+  --font-title: 'Cinzel', serif;
+  --font-body:  'Noto Serif JP', serif;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--ink);
+  font-family: var(--font-body);
+  color: var(--text);
+  height: 100dvh;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: manipulation;
+}
+
+/* ノイズテクスチャ（疑似） */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    radial-gradient(ellipse 80% 60% at 50% 0%, rgba(139,26,26,0.12) 0%, transparent 60%),
+    radial-gradient(ellipse 60% 80% at 20% 100%, rgba(184,148,58,0.06) 0%, transparent 50%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ============================================================
+   画面共通
+   ============================================================ */
+.screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.7s ease;
+  z-index: 1;
+}
+.screen.active { opacity: 1; pointer-events: all; }
+
+/* ============================================================
+   背景レイヤー
+   ============================================================ */
+#bg-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  transition: background 1.2s ease;
+  background: var(--ink);
+}
+#bg-layer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(0,0,0,0.55);
+}
+
+/* ============================================================
+   フェード
+   ============================================================ */
+#fade {
+  position: fixed;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 200;
+  transition: opacity 0.55s ease;
+}
+#fade.on { opacity: 1; pointer-events: all; }
+
+/* ============================================================
+   タイトル画面
+   ============================================================ */
+#title-screen { gap: 0; padding: 24px; }
+
+.title-eyebrow {
+  font-family: var(--font-title);
+  font-size: clamp(9px, 2vw, 11px);
+  letter-spacing: 0.5em;
+  color: var(--gold);
+  opacity: 0.6;
+  text-transform: uppercase;
+  margin-bottom: 20px;
+}
+
+.title-ornament {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+  width: min(320px, 80vw);
+}
+.title-ornament::before,
+.title-ornament::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--gold));
+}
+.title-ornament::after {
+  background: linear-gradient(90deg, var(--gold), transparent);
+}
+.title-ornament-icon {
+  color: var(--gold);
+  font-size: 18px;
+  opacity: 0.8;
+}
+
+.title-main {
+  font-family: var(--font-title);
+  font-size: clamp(32px, 9vw, 64px);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--text);
+  text-shadow:
+    0 0 40px rgba(184,148,58,0.5),
+    0 0 80px rgba(139,26,26,0.3);
+  text-align: center;
+  line-height: 1.1;
+  margin-bottom: 8px;
+}
+
+.title-sub {
+  font-family: var(--font-body);
+  font-size: clamp(11px, 2.5vw, 13px);
+  letter-spacing: 0.25em;
+  color: var(--gold);
+  opacity: 0.5;
+  margin-bottom: 52px;
+}
+
+.title-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(260px, 80vw);
+}
+
+.title-btn {
+  width: 100%;
+  padding: 14px 0;
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: clamp(13px, 3.5vw, 15px);
+  letter-spacing: 0.3em;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  transition: border-color 0.3s, color 0.3s;
+}
+.title-btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--gold-glow);
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.title-btn:hover::before,
+.title-btn:active::before { opacity: 1; }
+.title-btn:hover { border-color: var(--gold); color: var(--gold); }
+
+/* ============================================================
+   サブ画面（遊び方・クレジット）
+   ============================================================ */
+.sub-screen {
+  padding: 32px 24px;
+  max-width: 480px;
+  width: 100%;
+  gap: 0;
+}
+
+.sub-title {
+  font-family: var(--font-title);
+  font-size: clamp(14px, 3.5vw, 18px);
+  letter-spacing: 0.3em;
+  color: var(--gold);
+  text-align: center;
+  margin-bottom: 24px;
+}
+
+.sub-box {
+  font-family: var(--font-body);
+  font-size: clamp(12px, 3vw, 14px);
+  line-height: 2;
+  color: var(--text);
+  opacity: 0.85;
+  border: 1px solid var(--border);
+  padding: 22px 24px;
+  background: rgba(10,6,4,0.7);
+  margin-bottom: 28px;
+  width: 100%;
+}
+
+.sub-back {
+  font-family: var(--font-body);
+  font-size: 13px;
+  letter-spacing: 0.3em;
+  color: var(--text-dim);
+  background: transparent;
+  border: 1px solid var(--border);
+  padding: 11px 36px;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+.sub-back:hover { border-color: var(--gold); color: var(--gold); }
+
+/* ============================================================
+   ゲーム画面
+   ============================================================ */
+#game-screen {
+  justify-content: flex-end;
+  padding: 0 0 20px;
+  gap: 0;
+}
+
+/* シーンナンバー */
+#scene-label {
+  position: absolute;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--font-title);
+  font-size: 10px;
+  letter-spacing: 0.4em;
+  color: var(--gold);
+  opacity: 0.4;
+  text-transform: uppercase;
+}
+
+/* 本文パネル */
+#text-panel {
+  width: min(660px, 94vw);
+  background: rgba(10,6,4,0.88);
+  border: 1px solid var(--border);
+  border-bottom: none;
+  padding: 20px 22px 18px;
+  position: relative;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+#text-panel::before {
+  content: '';
+  position: absolute;
+  top: -1px; left: 24px; right: 24px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
+}
+
+#scene-text {
+  font-size: clamp(14px, 3.5vw, 16px);
+  line-height: 2;
+  color: var(--text);
+  min-height: 72px;
+  white-space: pre-wrap;
+}
+
+/* 選択肢パネル */
+#choice-panel {
+  width: min(660px, 94vw);
+  background: rgba(8,5,3,0.92);
+  border: 1px solid var(--border);
+  padding: 14px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.choice-btn {
+  width: 100%;
+  padding: 13px 16px;
+  background: transparent;
+  border: 1px solid rgba(184,148,58,0.2);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: clamp(13px, 3.2vw, 15px);
+  letter-spacing: 0.05em;
+  line-height: 1.6;
+  text-align: left;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  transition: border-color 0.25s, color 0.25s;
+}
+.choice-btn::before {
+  content: '▶';
+  font-size: 8px;
+  color: var(--gold);
+  opacity: 0;
+  margin-right: 10px;
+  transition: opacity 0.2s;
+  vertical-align: middle;
+}
+.choice-btn:hover::before,
+.choice-btn:active::before { opacity: 1; }
+.choice-btn:hover,
+.choice-btn:active {
+  border-color: var(--gold-dim);
+  color: var(--gold);
+  background: var(--gold-glow);
+}
+
+/* ============================================================
+   エンディング画面
+   ============================================================ */
+#ending-screen { gap: 0; padding: 0; justify-content: flex-start; overflow: hidden; }
+
+#ending-scroll {
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 48px 24px 130px;
+  gap: 20px;
+  -webkit-overflow-scrolling: touch;
+}
+#ending-scroll::-webkit-scrollbar { display: none; }
+
+.ending-type {
+  font-family: var(--font-title);
+  font-size: clamp(10px, 2.5vw, 12px);
+  letter-spacing: 0.5em;
+  color: var(--gold);
+  opacity: 0.65;
+  text-transform: uppercase;
+}
+.ending-divider {
+  width: 80px; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
+  flex-shrink: 0;
+}
+.ending-title {
+  font-family: var(--font-title);
+  font-size: clamp(22px, 6vw, 40px);
+  letter-spacing: 0.12em;
+  color: var(--text);
+  text-shadow: 0 0 30px rgba(184,148,58,0.4);
+  text-align: center;
+  line-height: 1.3;
+}
+.ending-text {
+  font-family: var(--font-body);
+  font-size: clamp(13px, 3vw, 15px);
+  line-height: 2.1;
+  color: var(--text);
+  opacity: 0.78;
+  text-align: center;
+  max-width: 400px;
+  white-space: pre-wrap;
+}
+
+#ending-btn-wrap {
+  position: fixed;
+  bottom: 0; left: 0; right: 0;
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  padding: 20px 24px 36px;
+  background: linear-gradient(transparent, rgba(10,6,4,0.98) 38%);
+  z-index: 11;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.5s;
+}
+#ending-screen.active #ending-btn-wrap {
+  opacity: 1;
+  pointer-events: all;
+}
+
+.ending-btn {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: clamp(12px, 3vw, 14px);
+  letter-spacing: 0.25em;
+  padding: 13px 28px;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+.ending-btn:hover, .ending-btn:active {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+/* ============================================================
+   レスポンシブ
+   ============================================================ */
+@media (min-width: 600px) {
+  #text-panel  { padding: 24px 28px 20px; }
+  #choice-panel { padding: 16px 20px 20px; gap: 10px; }
+}
+</style>
+</head>
+<body>
+
+<div id="fade"></div>
+<div id="bg-layer"></div>
+
+<!-- ========== タイトル ========== -->
+<div id="title-screen" class="screen">
+  <div class="title-eyebrow">A Dark Fantasy Gamebook</div>
+  <div class="title-ornament"><span class="title-ornament-icon">✦</span></div>
+  <div class="title-main" id="title-main">滅びの塔</div>
+  <div class="title-sub" id="title-sub">The Tower of Ruin</div>
+  <div class="title-menu">
+    <button class="title-btn" onclick="startGame()">は じ め か ら</button>
+    <button class="title-btn" onclick="showSub('howto')">遊 び 方</button>
+    <button class="title-btn" onclick="showSub('credit')">ク レ ジ ッ ト</button>
+  </div>
+</div>
+
+<!-- ========== 遊び方 ========== -->
+<div id="howto-screen" class="screen sub-screen">
+  <div class="sub-title">遊 び 方</div>
+  <div class="sub-box">
+    ・選択肢のボタンを押して物語を進めます。<br><br>
+    ・選んだ道によって、行き先と結末が変わります。<br><br>
+    ・セーブ機能はありません。<br>
+    　プレイ時間は10分程度です。<br><br>
+    ・何度でも遊び直して、すべての結末を探してください。
+  </div>
+  <button class="sub-back" onclick="showSub(null)">も ど る</button>
+</div>
+
+<!-- ========== クレジット ========== -->
+<div id="credit-screen" class="screen sub-screen">
+  <div class="sub-title">ク レ ジ ッ ト</div>
+  <div class="sub-box" id="credit-box"></div>
+  <button class="sub-back" onclick="showSub(null)">も ど る</button>
+</div>
+
+<!-- ========== ゲーム画面 ========== -->
+<div id="game-screen" class="screen">
+  <div id="scene-label">scene</div>
+  <div id="text-panel">
+    <div id="scene-text"></div>
+  </div>
+  <div id="choice-panel"></div>
+</div>
+
+<!-- ========== エンディング ========== -->
+<div id="ending-screen" class="screen">
+  <div id="ending-scroll">
+    <div class="ending-type" id="ending-type"></div>
+    <div class="ending-divider"></div>
+    <div class="ending-title" id="ending-title"></div>
+    <div class="ending-text"  id="ending-text"></div>
+    <div class="ending-divider"></div>
+  </div>
+  <div id="ending-btn-wrap">
+    <button class="ending-btn" onclick="startGame()">も う 一 度</button>
+    <button class="ending-btn" onclick="goTitle()">タ イ ト ル へ</button>
+  </div>
+</div>
+
+<script>
+/* ================================================================
+   ゲームブックデータ
+   ================================================================
+   【シーンの書き方】
+     id      : シーン識別子（ユニーク文字列）
+     text    : 場面の文章（\n で改行）
+     bg      : 背景キー（backgrounds から選ぶ）
+     bgm     : BGMキー（calm / tension / battle / dark / ending）
+     se      : 効果音キー（select / door / sword / magic / horror）
+     choices : 選択肢の配列 [{ label:"ボタン文章", next:"遷移先ID" }, ...]
+     ending  : エンディング定義（ある場合のみ）
+               { type:"good/normal/bad/hidden", title:"タイトル", text:"文章" }
+   ================================================================ */
+var GAME = {
+
+  title:    "滅びの塔",
+  subtitle: "The Tower of Ruin",
+  saveKey:  "gamebook_ep01",
+
+  credit:
+    "［作品名］<br>滅びの塔<br><br>" +
+    "［制作］<br>だんのうら<br><br>" +
+    "［使用フォント］<br>Cinzel / Noto Serif JP（Google Fonts）",
+
+  backgrounds: {
+    village:  "linear-gradient(160deg, #0e0a06 0%, #1a1208 50%, #0c0a06 100%)",
+    forest:   "linear-gradient(180deg, #060c06 0%, #0a1208 50%, #060a04 100%)",
+    cave:     "linear-gradient(180deg, #060606 0%, #0c0808 50%, #040404 100%)",
+    tower:    "linear-gradient(160deg, #080608 0%, #140a0c 40%, #1a0808 100%)",
+    summit:   "linear-gradient(180deg, #080410 0%, #14081c 40%, #0c0414 100%)",
+    end_good: "linear-gradient(180deg, #060810 0%, #0c1020 50%, #060810 100%)",
+    end_bad:  "linear-gradient(180deg, #0c0404 0%, #180606 50%, #0c0404 100%)",
+    end_norm: "linear-gradient(180deg, #080808 0%, #121010 50%, #080808 100%)",
+  },
+
+  /* ── シーン一覧 ──────────────────────────────────── */
+  scenes: {
+
+    // ── オープニング ──
+    s001: {
+      bg: "village", bgm: "calm",
+      text:
+        "廃れた村の酒場で、あなたは一枚の羊皮紙を手にしていた。\n\n" +
+        "「塔の最上階に、かつての賢者が封じた禁断の秘宝がある。\n持ち帰った者には、王国より莫大な報酬を支払う」\n\n" +
+        "村の外れに、黒い尖塔がそびえている。\n" +
+        "三日前から、塔の周囲で村人が消えているという。\n\n" +
+        "——あなたは、立ち上がった。",
+      choices: [
+        { label: "今夜のうちに塔へ向かう",       next: "s002" },
+        { label: "村人に塔のことを聞いてまわる", next: "s003" },
+      ]
+    },
+
+    s002: {
+      bg: "forest", bgm: "tension", se: "door",
+      text:
+        "月のない夜。\n枯れた森を抜けると、塔の正門が見えた。\n\n" +
+        "錆びた鉄扉は、半開きになっている。\n内側から、かすかに光が漏れていた。\n\n" +
+        "足元に、誰かが落としたのか——剣が一本、転がっている。\n刀身に血が乾いていた。",
+      choices: [
+        { label: "剣を拾い、扉を押し開ける",         next: "s010" },
+        { label: "剣は放置して、扉の隙間から覗く",   next: "s011" },
+        { label: "正門を避け、塔の裏手へ回る",        next: "s012" },
+      ]
+    },
+
+    s003: {
+      bg: "village", bgm: "calm",
+      text:
+        "老いた鍛冶屋が、震える声で語った。\n\n" +
+        "「あの塔にはな、三つの試練がある。\n嘘、恐怖、そして欲——その三つに勝てた者だけが、\n最上階にたどり着けると言われとる」\n\n" +
+        "「ただし……誰一人、戻ってきたことはない」\n\n" +
+        "老人は続けた。\n「裏口から入れば、最初の試練を避けられるという話も聞く。\nだが、俺は信じんがな」",
+      choices: [
+        { label: "情報を得た。正面から塔へ向かう",  next: "s002" },
+        { label: "裏口の情報を頼りに夜明けを待つ", next: "s004" },
+      ]
+    },
+
+    s004: {
+      bg: "forest", bgm: "tension",
+      text:
+        "夜明けの霧の中、塔の裏手へ回った。\n\n" +
+        "石壁に、蔦で隠された小さな扉がある。\n鍵はかかっていなかった。\n\n" +
+        "扉の向こうは、螺旋階段だった。\n上から、かすかに——囁くような声が降りてくる。",
+      choices: [
+        { label: "階段を上る",               next: "s020" },
+        { label: "声の正体を確かめてから上る", next: "s021" },
+      ]
+    },
+
+    // ── 正面ルート ──
+    s010: {
+      bg: "tower", bgm: "dark", se: "sword",
+      text:
+        "拾った剣を握り、扉を開けた。\n\n" +
+        "一階は、広い円形の部屋だった。\n壁に松明が並ぶ。床に、魔法陣が刻まれている。\n\n" +
+        "部屋の中央に、人影が立っていた。\n——かつて人だったもの、が。\n\n" +
+        "それはゆっくりと、あなたの方を向いた。",
+      choices: [
+        { label: "魔法陣の外に出て戦う",    next: "s030" },
+        { label: "魔法陣を利用できないか考える", next: "s031" },
+      ]
+    },
+
+    s011: {
+      bg: "tower", bgm: "dark",
+      text:
+        "扉の隙間から覗くと——\n中に、人影が複数、動いているのが見えた。\n\n" +
+        "いや、違う。\n動いているのは影だけだ。\n実体が、ない。\n\n" +
+        "影はこちらに気づいていない。\nあなたは、静かに息を吸った。",
+      choices: [
+        { label: "影が動いていない隙に扉を開けて走り抜ける", next: "s032" },
+        { label: "引き返して裏口を探す",                     next: "s004" },
+      ]
+    },
+
+    s012: {
+      bg: "forest", bgm: "tension",
+      text:
+        "塔の裏手に回ると、石壁に小さな扉があった。\n老鍛冶屋が言っていた「裏口」か。\n\n" +
+        "扉は開いた。\n中は暗く、上へ続く螺旋階段がある。\n\n" +
+        "上から、何かが降りてくる気配がした。",
+      choices: [
+        { label: "急いで階段を上る",              next: "s020" },
+        { label: "壁に張り付いて、やり過ごす",   next: "s033" },
+      ]
+    },
+
+    // ── 第二層 ──
+    s020: {
+      bg: "tower", bgm: "dark", se: "magic",
+      text:
+        "螺旋階段を上りきると、二層目に出た。\n\n" +
+        "部屋は鏡張りだった。\n四方八方に、あなたの姿が映っている。\n\n" +
+        "だが——鏡の中の自分が、あなたと同じ動きをしていない。\n\n" +
+        "鏡の中の「あなた」が、口を開いた。\n「本当のことを言え。お前はなぜ、ここへ来た？」",
+      choices: [
+        { label: "「報酬のためだ」と答える",                 next: "s040" },
+        { label: "「失った何かを取り戻すためだ」と答える",  next: "s041" },
+        { label: "答えずに鏡を割る",                         next: "s042" },
+      ]
+    },
+
+    s021: {
+      bg: "tower", bgm: "dark",
+      text:
+        "耳を澄ますと——声は言葉ではなかった。\n誰かの、泣き声だ。\n\n" +
+        "子供の声のようにも、老人の声のようにも聞こえる。\n\n" +
+        "あなたは、一段一段、確かめながら上った。\n三段目で——足元の石が、沈んだ。",
+      choices: [
+        { label: "飛び退く",   next: "s043" },
+        { label: "そのまま踏み込む", next: "s044" },
+      ]
+    },
+
+    // ── 戦闘・選択の分岐 ──
+    s030: {
+      bg: "tower", bgm: "battle", se: "sword",
+      text:
+        "魔法陣の外へ出ると、「それ」が動いた。\n\n" +
+        "かつては騎士だったのだろう。\n錆びた甲冑の中に、闇だけが詰まっていた。\n\n" +
+        "剣を交えた。三度、火花が散った。\n四度目——あなたの剣が、甲冑の胸を貫いた。\n\n" +
+        "騎士は崩れ落ち、消えた。\n代わりに、上への扉が開いた。",
+      choices: [
+        { label: "扉を抜けて上層へ向かう", next: "s020" },
+      ]
+    },
+
+    s031: {
+      bg: "tower", bgm: "dark", se: "magic",
+      text:
+        "魔法陣を見た。\n古代語で何かが刻まれている。\n\n" +
+        "「——封じよ」\n\n" +
+        "あなたは魔法陣の中央に立ち、古代語を声に出した。\n\n" +
+        "人影が、ぴたりと止まった。\n\nそのまま、床に沈んでいった。\n\n扉が、音もなく開いた。",
+      choices: [
+        { label: "扉を抜けて上層へ向かう", next: "s020" },
+      ]
+    },
+
+    s032: {
+      bg: "tower", bgm: "battle",
+      text:
+        "走った。\n\n影たちが気づき、追ってくる。\n\n階段を駆け上がり、扉を閉めた。\n呼吸が荒い。\n\n扉の向こうで、影が止まる気配があった。\n——ここまでは来られないようだ。",
+      choices: [
+        { label: "息を整えて、さらに上へ進む", next: "s020" },
+      ]
+    },
+
+    s033: {
+      bg: "tower", bgm: "tension",
+      text:
+        "壁に張り付いた。\n\n階段を、何かが降りてくる。\n暗くて見えない。\n\n気配だけが、あなたのすぐ脇を通り過ぎた。\n——冷たい風と、鉄の臭い。\n\n静かになった。",
+      choices: [
+        { label: "そのまま上る", next: "s020" },
+      ]
+    },
+
+    s040: {
+      bg: "summit", bgm: "dark", se: "magic",
+      text:
+        "「報酬のためだ」\n\n鏡の中の自分が、笑った。\n\n「正直者だ。では通れ」\n\n鏡が割れ、向こうに道が開いた。\nだが——鏡の破片の中に、あなたは見た。\n自分の背後に、何かが立っているのを。",
+      choices: [
+        { label: "振り返る",             next: "s050" },
+        { label: "振り返らず進む",      next: "s051" },
+      ]
+    },
+
+    s041: {
+      bg: "summit", bgm: "ending",
+      text:
+        "「失った何かを取り戻すためだ」\n\n長い沈黙があった。\n\n鏡の中の自分が、静かに頷いた。\n\n「……そうか」\n\n鏡が、ひとりでに割れた。\n向こうに、最上階への扉が見えた。\n\n扉の前に、小さな光が浮かんでいた。",
+      choices: [
+        { label: "光に触れる",   next: "s052" },
+        { label: "扉を開ける",  next: "s053" },
+      ]
+    },
+
+    s042: {
+      bg: "tower", bgm: "battle", se: "sword",
+      text:
+        "剣の柄で、鏡を叩き割った。\n\n鏡が砕け散る。\n\n——部屋が揺れた。\n壁から、腕が生えてきた。\n石でできた、巨大な腕が。\n\n「……嘘つき」\n\n声が、壁中から響いた。",
+      choices: [
+        { label: "腕をかいくぐって扉へ走る", next: "s054" },
+        { label: "腕に向かって斬りかかる",  next: "s055" },
+      ]
+    },
+
+    s043: {
+      bg: "tower", bgm: "tension",
+      text:
+        "飛び退いた瞬間、石が落ちた。\n\n床に穴が開き、下の暗闇が見える。\n\nあなたは胸をなでおろして——上を見た。\n\n階段の先に、扉がある。\n扉の前に、老人が立っていた。\n白い目をした、老人が。",
+      choices: [
+        { label: "「そこを通してくれ」と言う",  next: "s056" },
+        { label: "黙って扉に向かって走る",      next: "s057" },
+      ]
+    },
+
+    s044: {
+      bg: "end_bad", bgm: "dark",
+      text:
+        "石が沈み——床が消えた。\n\n落ちた。\n\n長い、長い闇の中を。\n\n底はなかった。\n\nあなたの名前を、誰かが呼んでいた。\nずっと、遠くから。",
+      ending: {
+        type: "bad", title: "奈落", bg: "end_bad",
+        text:
+          "塔の底は、終わりのない闇だった。\n\n" +
+          "三日後、村人たちは塔の麓に\nひとつの剣が刺さっているのを見つけた。\n\n" +
+          "持ち主は、戻らなかった。",
+      }
+    },
+
+    // ── 最上階・分岐 ──
+    s050: {
+      bg: "summit", bgm: "battle", se: "horror",
+      text:
+        "振り返った。\n\nそこには——自分がいた。\n\nまったく同じ顔の、自分が。\n剣を、こちらに向けて。\n\n「ようやく振り返ったか」\n\nそれが言った。\n「お前はここまで、何度嘘をついた？」",
+      choices: [
+        { label: "「一度も嘘はついていない」",   next: "s060" },
+        { label: "「……数えていない」",            next: "s061" },
+      ]
+    },
+
+    s051: {
+      bg: "summit", bgm: "ending",
+      text:
+        "振り返らなかった。\n\n背後の気配が、ゆっくりと遠ざかった。\n\n最上階への扉の前に立つ。\n\n扉は、重かった。\n両手で押すと——開いた。\n\n光が、あふれた。",
+      choices: [
+        { label: "光の中へ入る", next: "s070" },
+      ]
+    },
+
+    s052: {
+      bg: "end_good", bgm: "ending",
+      text:
+        "光に触れた。\n\n温かかった。\n\n誰かの声がした——あなたがずっと前に失った、\n誰かの声が。\n\n「……もう、いいんだよ」\n\n塔が、静かに揺れた。",
+      ending: {
+        type: "good", title: "光の帰還", bg: "end_good",
+        text:
+          "秘宝は、物ではなかった。\n\n" +
+          "塔はその朝、静かに崩れた。\n内側から——まるで、長い眠りから解放されたように。\n\n" +
+          "あなたは村に戻った。\n手に何も持たずに。\n\n" +
+          "だが——胸の中に、何か温かいものがあった。\n\n" +
+          "それが何なのか、言葉にはできなかった。\nする必要も、なかった。",
+      }
+    },
+
+    s053: {
+      bg: "summit", bgm: "dark",
+      text:
+        "扉を開けた。\n\n最上階は、がらんどうだった。\n\n中央に、台座がある。\n台座の上に——何も、なかった。\n\n台座に手を置くと、文字が浮かんだ。\n\n「お前が求めるものは、お前の中にある」",
+      choices: [
+        { label: "その言葉を受け入れる",    next: "s071" },
+        { label: "台座を壊す",              next: "s072" },
+      ]
+    },
+
+    s054: {
+      bg: "summit", bgm: "battle",
+      text:
+        "腕をかいくぐり、扉へ走った。\n\n\n腕が追ってくる。\n\n扉の取っ手を掴み——引いた。\n\n開いた。\n\n中に飛び込んだ瞬間、腕が消えた。\n静寂。",
+      choices: [
+        { label: "上へ進む", next: "s051" },
+      ]
+    },
+
+    s055: {
+      bg: "end_bad", bgm: "dark", se: "sword",
+      text:
+        "剣を振るった。\n\n石の腕は、砕けた。\n\nだが——砕けた石が、\n別の腕になって再生した。\n\n三本、四本、五本——\n\nあなたの剣が、折れた。",
+      ending: {
+        type: "bad", title: "石の牢", bg: "end_bad",
+        text:
+          "塔は、侵入者を拒んだ。\n\n" +
+          "砕いても砕いても腕は再生し、\nやがてあなたを包んだ。\n\n" +
+          "塔の壁の一部に、\n人の形をした膨らみができた。\n\n" +
+          "村人たちは近づかなかった。",
+      }
+    },
+
+    s056: {
+      bg: "summit", bgm: "dark",
+      text:
+        "「そこを通してくれ」\n\n老人は、白い目をあなたに向けた。\n\n長い沈黙。\n\n「……お前は、正直だ」\n\n老人は横にどいた。\n扉が、開いた。",
+      choices: [
+        { label: "最上階へ上る", next: "s051" },
+      ]
+    },
+
+    s057: {
+      bg: "summit", bgm: "battle",
+      text:
+        "老人の脇をすり抜けようとした。\n\n老人の手が、あなたの腕を掴んだ。\n\n信じられないほど、強い力で。\n\n「……急ぐ者は、落ちる」\n\n足元が——消えた。",
+      ending: {
+        type: "bad", title: "試練の果て", bg: "end_bad",
+        text:
+          "老人は試練の番人だった。\n\n" +
+          "焦りは、最大の敵だった。\n\n" +
+          "塔の底で、あなたは長い夢を見た。\n\n" +
+          "もう一度、村の酒場から\nやり直す夢を。",
+      }
+    },
+
+    s060: {
+      bg: "end_bad", bgm: "dark",
+      text:
+        "「一度も嘘はついていない」\n\n鏡の自分が、首を振った。\n\n「……嘘だ」\n\nそれは剣を振った。\n\nあなたは躱せなかった。",
+      ending: {
+        type: "bad", title: "鏡の断罪", bg: "end_bad",
+        text:
+          "自分自身に、敗れた。\n\n" +
+          "嘘をついていないと言うこと——\nそれ自体が、最大の嘘だった。\n\n" +
+          "塔は、正直者だけを通す。",
+      }
+    },
+
+    s061: {
+      bg: "end_good", bgm: "ending",
+      text:
+        "「……数えていない」\n\n長い沈黙があった。\n\n鏡の自分が、剣を下ろした。\n\n「……合格だ」\n\nそれは、消えた。\n扉が開いた。",
+      choices: [
+        { label: "最上階へ入る", next: "s070" },
+      ]
+    },
+
+    s070: {
+      bg: "end_good", bgm: "ending",
+      text:
+        "最上階は、空だった。\n\n壁も、天井も、床もない。\n\nただ、星空だけが広がっていた。\n\n台座の上に、小さな石が置いてあった。\n\nあなたはそれを、手に取った。",
+      choices: [
+        { label: "石を懐にしまい、塔を降りる", next: "s080" },
+        { label: "石を——台座に戻す",          next: "s081" },
+      ]
+    },
+
+    s071: {
+      bg: "end_norm", bgm: "ending",
+      text:
+        "あなたは、その言葉を受け入れた。\n\n台座の前にひざまずいた。\n\n長い時間、そこにいた。\n\n夜明けの光が、窓から差し込んできた。\n\nあなたは立ち上がった。手に、何もなかった。",
+      ending: {
+        type: "normal", title: "空の手", bg: "end_norm",
+        text:
+          "秘宝は、持ち帰れなかった。\n\n" +
+          "いや——持ち帰るものが、なかった。\n\n" +
+          "あなたは村に戻り、\n報酬は受け取らなかった。\n\n" +
+          "それでも、何かが変わっていた。\n\n自分でも、わからないまま。",
+      }
+    },
+
+    s072: {
+      bg: "end_bad", bgm: "dark", se: "sword",
+      text:
+        "台座を剣で叩いた。\n\n\n台座は、砕けた。\n\n\n塔が、揺れた。\n\n天井から石が落ちてきた。\n\nあなたは走った。",
+      ending: {
+        type: "bad", title: "崩落", bg: "end_bad",
+        text:
+          "塔は崩れた。\n\n" +
+          "あなたは——間に合わなかった。\n\n" +
+          "秘宝も、台座も、塔も。\n\nすべてが、瓦礫になった。",
+      }
+    },
+
+    s080: {
+      bg: "end_norm", bgm: "ending",
+      text:
+        "石を懐にしまった。\n\n塔を降りた。\n\n村に戻ると、朝日が昇っていた。\n\n石を王国に届けた。\n\n使者が言った。\n「……これが、秘宝？」",
+      ending: {
+        type: "normal", title: "石ころ", bg: "end_norm",
+        text:
+          "王国は、報酬を支払わなかった。\n\n" +
+          "石はただの石だった。\n\n" +
+          "だが——その夜、あなたは不思議な夢を見た。\n\n" +
+          "星空の下で、誰かが笑っている夢を。\n\n" +
+          "目覚めたとき、\n胸の中が、少し軽かった。",
+      }
+    },
+
+    s081: {
+      bg: "end_good", bgm: "ending",
+      text:
+        "石を、台座に戻した。\n\n部屋が、輝いた。\n\n温かい光が、あなたを包んだ。\n\n塔の外から、夜明けの鐘が聞こえた。\n\n——村の鐘だ。",
+      ending: {
+        type: "good", title: "夜明けの鐘", bg: "end_good",
+        text:
+          "秘宝は、塔にあるべきものだった。\n\n" +
+          "持ち帰らなかったあなたに、\n塔は最後の贈り物をした。\n\n" +
+          "翌朝から、村人が消えなくなった。\n塔の光が、穏やかになった。\n\n" +
+          "あなたは報酬を得なかった。\n\n" +
+          "だが——村の人々が、\nあなたに感謝した。\n\nそれで、十分だった。",
+      }
+    },
+
+  }, /* scenes end */
+
+}; /* GAME end */
+
+/* ================================================================
+   Web Audio API 音声システム
+   ================================================================ */
+var _actx = null;
+var _audioReady = false;
+var _bgmNodes = [];
+var _currentBgm = null;
+var BGM_VOL = 0.16;
+var SE_VOL  = 0.5;
+
+function getCtx() {
+  if (!_actx) _actx = new (window.AudioContext || window.webkitAudioContext)();
+  if (_actx.state === "suspended") _actx.resume();
+  return _actx;
+}
+function unlockAudio() {
+  if (_audioReady) return;
+  _audioReady = true; getCtx();
+}
+document.addEventListener("click",      unlockAudio, { once: true });
+document.addEventListener("touchstart", unlockAudio, { once: true });
+document.addEventListener("keydown",    unlockAudio, { once: true });
+
+var BGM_DEFS = {
+  calm: function(ctx, mg) {
+    var nodes = [];
+    [55, 82.4, 110, 164.8].forEach(function(f, i) {
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      var lfo = ctx.createOscillator(), lg = ctx.createGain();
+      o.type = "sine"; o.frequency.value = f;
+      lfo.frequency.value = 0.07 + i * 0.02; lg.gain.value = f * 0.003;
+      g.gain.value = BGM_VOL * (0.45 - i * 0.08);
+      lfo.connect(lg); lg.connect(o.frequency);
+      o.connect(g); g.connect(mg);
+      lfo.start(); o.start(); nodes.push(o, lfo, g, lg);
+    });
+    return nodes;
+  },
+  tension: function(ctx, mg) {
+    var nodes = [];
+    [49, 73.4, 110, 146.8].forEach(function(f, i) {
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      var tl = ctx.createOscillator(), tg = ctx.createGain(), tr = ctx.createGain();
+      o.type = i === 0 ? "sawtooth" : "triangle"; o.frequency.value = f;
+      tl.frequency.value = 1.6; tg.gain.value = 0.25; tr.gain.value = 0.75;
+      g.gain.value = BGM_VOL * (0.42 - i * 0.07);
+      tl.connect(tg); tg.connect(tr.gain);
+      o.connect(tr); tr.connect(g); g.connect(mg);
+      tl.start(); o.start(); nodes.push(o, g, tl, tg, tr);
+    });
+    return nodes;
+  },
+  battle: function(ctx, mg) {
+    var nodes = [];
+    [55, 77.8, 110, 155.6].forEach(function(f, i) {
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      var lfo = ctx.createOscillator(), lg = ctx.createGain();
+      o.type = i % 2 === 0 ? "sawtooth" : "square"; o.frequency.value = f;
+      lfo.frequency.value = 3.2 + i * 0.4; lg.gain.value = f * 0.006;
+      g.gain.value = BGM_VOL * (0.38 - i * 0.06);
+      lfo.connect(lg); lg.connect(o.frequency);
+      o.connect(g); g.connect(mg);
+      lfo.start(); o.start(); nodes.push(o, lfo, g, lg);
+    });
+    return nodes;
+  },
+  dark: function(ctx, mg) {
+    var nodes = [];
+    [36.7, 55, 73.4, 110].forEach(function(f, i) {
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      var lfo = ctx.createOscillator(), lg = ctx.createGain();
+      o.type = i % 2 === 0 ? "sawtooth" : "sine"; o.frequency.value = f;
+      lfo.frequency.value = 0.04 + i * 0.03; lg.gain.value = f * 0.005;
+      g.gain.value = BGM_VOL * (0.44 - i * 0.07);
+      lfo.connect(lg); lg.connect(o.frequency);
+      o.connect(g); g.connect(mg);
+      lfo.start(); o.start(); nodes.push(o, lfo, g, lg);
+    });
+    function sched() {
+      if (_currentBgm !== "dark" || !_actx) return;
+      var t = setTimeout(function() {
+        if (_currentBgm !== "dark" || !_actx) return;
+        var o2 = ctx.createOscillator(), e = ctx.createGain();
+        o2.type = "sine"; o2.frequency.value = 700 + Math.random() * 500;
+        e.gain.setValueAtTime(0, ctx.currentTime);
+        e.gain.linearRampToValueAtTime(BGM_VOL * 0.07, ctx.currentTime + 0.01);
+        e.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 1.2);
+        o2.connect(e); e.connect(mg);
+        o2.start(); o2.stop(ctx.currentTime + 1.3);
+        sched();
+      }, (4 + Math.random() * 8) * 1000);
+      nodes.push({ _timer: t });
+    }
+    sched();
+    return nodes;
+  },
+  ending: function(ctx, mg) {
+    var nodes = [];
+    [65.4, 98, 130.8, 196].forEach(function(f, i) {
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      var lfo = ctx.createOscillator(), lg = ctx.createGain();
+      o.type = "sine"; o.frequency.value = f;
+      lfo.frequency.value = 0.04 + i * 0.015; lg.gain.value = 1.8;
+      g.gain.value = BGM_VOL * (0.4 - i * 0.06);
+      lfo.connect(lg); lg.connect(o.frequency);
+      o.connect(g); g.connect(mg);
+      lfo.start(); o.start(); nodes.push(o, lfo, g, lg);
+    });
+    return nodes;
+  },
+};
+
+var SE_DEFS = {
+  select: function(ctx) {
+    [0, 0.1].forEach(function(d, i) {
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = "triangle"; o.frequency.value = i === 0 ? 440 : 554;
+      g.gain.setValueAtTime(0, ctx.currentTime + d);
+      g.gain.linearRampToValueAtTime(SE_VOL * 0.3, ctx.currentTime + d + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + d + 0.2);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(ctx.currentTime + d); o.stop(ctx.currentTime + d + 0.22);
+    });
+  },
+  door: function(ctx) {
+    var o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = "sawtooth"; o.frequency.setValueAtTime(140, ctx.currentTime);
+    o.frequency.linearRampToValueAtTime(60, ctx.currentTime + 0.5);
+    g.gain.setValueAtTime(SE_VOL * 0.18, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.55);
+    o.connect(g); g.connect(ctx.destination);
+    o.start(); o.stop(ctx.currentTime + 0.6);
+  },
+  sword: function(ctx) {
+    var buf = ctx.createBuffer(1, ctx.sampleRate * 0.18, ctx.sampleRate);
+    var d = buf.getChannelData(0);
+    for (var i = 0; i < d.length; i++) d[i] = (Math.random()*2-1) * Math.pow(1 - i/d.length, 3);
+    var src = ctx.createBufferSource(), g = ctx.createGain();
+    var f = ctx.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = 2200; f.Q.value = 2;
+    src.buffer = buf;
+    g.gain.setValueAtTime(SE_VOL * 1.2, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.18);
+    src.connect(f); f.connect(g); g.connect(ctx.destination); src.start();
+  },
+  magic: function(ctx) {
+    [0, 0.06, 0.14].forEach(function(d, i) {
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = "sine"; o.frequency.value = [523, 659, 784][i];
+      o.frequency.setTargetAtTime(o.frequency.value * 1.5, ctx.currentTime + d, 0.1);
+      g.gain.setValueAtTime(0, ctx.currentTime + d);
+      g.gain.linearRampToValueAtTime(SE_VOL * 0.22, ctx.currentTime + d + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + d + 0.5);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(ctx.currentTime + d); o.stop(ctx.currentTime + d + 0.55);
+    });
+  },
+  horror: function(ctx) {
+    [120, 170, 226, 302].forEach(function(f, i) {
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = i%2===0 ? "sawtooth" : "square"; o.frequency.value = f;
+      o.frequency.setTargetAtTime(f * 0.65, ctx.currentTime + 0.05, 0.35);
+      g.gain.setValueAtTime(0, ctx.currentTime);
+      g.gain.linearRampToValueAtTime(SE_VOL * (0.25 - i*0.04), ctx.currentTime + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 1.6);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(); o.stop(ctx.currentTime + 1.7);
+    });
+  },
+};
+
+function stopBgm() {
+  if (_bgmNodes.length === 0) return;
+  _currentBgm = null;
+  var old = _bgmNodes; _bgmNodes = [];
+  old.forEach(function(n) { if (n && n._timer) clearTimeout(n._timer); });
+  var audioNodes = old.filter(function(n) { return n && n.disconnect; });
+  var ctx = _actx;
+  if (!ctx) { audioNodes.forEach(function(n) { try { n.disconnect(); } catch(e){} }); return; }
+  var g = ctx.createGain(); g.connect(ctx.destination);
+  g.gain.setValueAtTime(1, ctx.currentTime);
+  g.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.8);
+  setTimeout(function() {
+    audioNodes.forEach(function(n) { try { n.disconnect(); } catch(e){} });
+    try { g.disconnect(); } catch(e){}
+  }, 900);
+}
+
+function playBgm(key) {
+  if (!_audioReady || !key) return;
+  if (_currentBgm === key) return;
+  var def = BGM_DEFS[key]; if (!def) return;
+  _currentBgm = key;
+  var old = _bgmNodes; _bgmNodes = [];
+  var ctx = getCtx();
+  var mg = ctx.createGain();
+  mg.gain.setValueAtTime(0, ctx.currentTime);
+  mg.gain.linearRampToValueAtTime(1, ctx.currentTime + 1.5);
+  mg.connect(ctx.destination);
+  _bgmNodes = def(ctx, mg);
+  _bgmNodes.push(mg);
+  if (old.length > 0) {
+    old.forEach(function(n) { if (n && n._timer) clearTimeout(n._timer); });
+    var audioOld = old.filter(function(n) { return n && n.disconnect; });
+    setTimeout(function() { audioOld.forEach(function(n) { try { n.disconnect(); } catch(e){} }); }, 900);
+  }
+}
+
+function playSe(key) {
+  if (!_audioReady || !key) return;
+  var def = SE_DEFS[key]; if (!def) return;
+  try { def(getCtx()); } catch(e) {}
+}
+
+/* ================================================================
+   ゲームエンジン
+   ================================================================ */
+var _currentSceneId = null;
+
+function setBg(key) {
+  if (!key) return;
+  var val = GAME.backgrounds[key] || key;
+  document.getElementById("bg-layer").style.background = val;
+}
+
+function showScreen(id) {
+  document.querySelectorAll(".screen").forEach(function(s) { s.classList.remove("active"); });
+  document.getElementById(id).classList.add("active");
+}
+
+function fade(callback) {
+  var el = document.getElementById("fade");
+  el.classList.add("on");
+  setTimeout(function() {
+    callback();
+    setTimeout(function() { el.classList.remove("on"); }, 60);
+  }, 560);
+}
+
+function showSub(which) {
+  if (!which) {
+    fade(function() { showScreen("title-screen"); });
+    return;
+  }
+  fade(function() { showScreen(which + "-screen"); });
+}
+
+function goTitle() {
+  stopBgm();
+  fade(function() { showScreen("title-screen"); });
+}
+
+/* シーン表示 */
+function showScene(id) {
+  var scene = GAME.scenes[id];
+  if (!scene) { return; }
+  _currentSceneId = id;
+
+  if (scene.ending) {
+    showEnding(scene.ending);
+    return;
+  }
+
+  if (scene.bg) setBg(scene.bg);
+  if (scene.bgm !== undefined) playBgm(scene.bgm);
+  if (scene.se)  playSe(scene.se);
+
+  document.getElementById("scene-text").textContent = scene.text || "";
+
+  var panel = document.getElementById("choice-panel");
+  panel.innerHTML = "";
+  var choices = scene.choices || [];
+  choices.forEach(function(c, i) {
+    var btn = document.createElement("button");
+    btn.className = "choice-btn";
+    btn.textContent = c.label;
+    btn.onclick = function() {
+      playSe("select");
+      fade(function() { showScene(c.next); });
+    };
+    panel.appendChild(btn);
+  });
+}
+
+/* エンディング */
+function showEnding(ending) {
+  if (ending.bg) setBg(ending.bg);
+
+  var typeLabels = { good:"GOOD END", normal:"NORMAL END", bad:"BAD END", hidden:"HIDDEN END" };
+  document.getElementById("ending-type").textContent  = typeLabels[ending.type] || "ENDING";
+  document.getElementById("ending-title").textContent = ending.title || "";
+  document.getElementById("ending-text").textContent  = ending.text  || "";
+
+  // スクロールを先頭へ
+  var sc = document.getElementById("ending-scroll");
+  sc.scrollTop = 0;
+
+  playBgm(ending.bgm || "ending");
+  fade(function() { showScreen("ending-screen"); });
+}
+
+/* ゲーム開始 */
+function startGame() {
+  fade(function() {
+    showScreen("game-screen");
+    showScene("s001");
+  });
+}
+
+/* 初期化 */
+document.getElementById("title-main").textContent = GAME.title;
+document.getElementById("title-sub").textContent  = GAME.subtitle;
+document.getElementById("credit-box").innerHTML   = GAME.credit;
+setBg("village");
+showScreen("title-screen");
+</script>
+</body>
+</html>
