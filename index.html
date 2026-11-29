@@ -1183,11 +1183,12 @@ function showSub(which) {
   fade(function() { showScreen(which + "-screen"); });
 }
 
-// だんのうらの町へ戻る。町から新しいタブで開かれたときはこのタブを閉じ、町のタブへ戻す。
-// 閉じられないとき（直接開いたときなど）は、町の娯楽施設を開いた状態で移る
+// だんのうらの町へ戻る。町から新しいタブで開かれたとき（URL に from=town）はこのタブを閉じ、町のタブへ戻す。
+// それ以外（直接開いたときなど）や閉じられないときは、町の娯楽施設を開いた状態で移る。
+// 直接開いたタブもブラウザによっては閉じられてしまうので、from=town のときだけ閉じる
 const TOWN_URL = "https://dannoura-town.pages.dev/?open=goraku";
 function goTown() {
-  try { window.close(); } catch (e) { /* 閉じられない */ }
+  if (/[?&]from=town(&|$)/.test(location.search)) { try { window.close(); } catch (e) { /* 閉じられない */ } }
   setTimeout(function () { location.href = TOWN_URL; }, 150);
 }
 
