@@ -195,6 +195,10 @@ body::before {
 .title-btn:hover::before,
 .title-btn:active::before { opacity: 1; }
 .title-btn:hover { border-color: var(--gold); color: var(--gold); }
+#ending-btn-wrap { flex-wrap: wrap; }
+@media (max-width: 480px) { #ending-scroll { padding-bottom: 190px; } }   /* ボタンが2段になる幅 */
+.ending-btn.town-btn { padding: 13px 18px; letter-spacing: 0.15em; }
+.title-btn.town-btn { margin-top: 12px; font-size: clamp(12px, 3.2vw, 14px); letter-spacing: 0.15em; opacity: 0.85; }
 
 /* ============================================================
    サブ画面（遊び方・クレジット）
@@ -447,6 +451,7 @@ body::before {
     <button class="title-btn" onclick="startGame()">は じ め か ら</button>
     <button class="title-btn" onclick="showSub('howto')">遊 び 方</button>
     <button class="title-btn" onclick="showSub('credit')">ク レ ジ ッ ト</button>
+    <button class="title-btn town-btn" onclick="goTown()">← だんのうらの町へ</button>
   </div>
 </div>
 
@@ -491,6 +496,7 @@ body::before {
   <div id="ending-btn-wrap">
     <button class="ending-btn" onclick="startGame()">も う 一 度</button>
     <button class="ending-btn" onclick="goTitle()">タ イ ト ル へ</button>
+    <button class="ending-btn town-btn" onclick="goTown()">町 へ</button>
   </div>
 </div>
 
@@ -1175,6 +1181,14 @@ function showSub(which) {
     return;
   }
   fade(function() { showScreen(which + "-screen"); });
+}
+
+// だんのうらの町へ戻る。町から新しいタブで開かれたときはこのタブを閉じ、町のタブへ戻す。
+// 閉じられないとき（直接開いたときなど）は、町の娯楽施設を開いた状態で移る
+const TOWN_URL = "https://dannoura-town.pages.dev/?open=goraku";
+function goTown() {
+  try { window.close(); } catch (e) { /* 閉じられない */ }
+  setTimeout(function () { location.href = TOWN_URL; }, 150);
 }
 
 function goTitle() {
